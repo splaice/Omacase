@@ -43,6 +43,7 @@ omacase restore [id]        restore a snapshot
 omacase migrate             run one-time changeovers
 omacase tools               list every tool Omacase installs, one line each
 omacase extras [name]       optional opt-in tweaks: sudo-touchid, mole (never run by install)
+omacase ssh-server [...]    opt-in hardened Remote Login: on | off | status
 omacase uninstall           remove Omacase-managed config; keep applications
 ```
 
@@ -60,6 +61,17 @@ of those, `omacase install`/`update` authenticate **once** up front and keep
 that authorization alive for the rest of the run; formulae-only runs never ask.
 `omacase extras sudo-touchid` makes that one prompt a Touch ID and shares it
 across terminals for an hour.
+
+## SSH server
+
+`omacase ssh-server on` turns on Remote Login with a hardened sshd drop-in
+(`macos/sshd/`), replacing macOS's permissive defaults: post-quantum hybrid
+key exchange only (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`), AEAD
+ciphers, an Ed25519 host key, public-key login only (Ed25519 or FIDO security
+keys) for the installing user, and no X11, agent, or remote forwarding.
+Clients need OpenSSH 9.0 or later. The config is validated before it is
+installed; `status` shows the key exchange a client actually negotiates, and
+`off` reverts. Install never runs it.
 
 ## Agent multiplexing
 

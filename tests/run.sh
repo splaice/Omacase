@@ -1268,6 +1268,47 @@ test_extras_sudo_touchid_dry_run_wraps_all_mutations() {
     ! printf '%s\n' "$out" | grep -E '^\s*sudo ' >/dev/null
 }
 
+test_ssh_server_wired_into_usage_and_completion() {
+  "$ROOT/bin/omacase" help | grep -qE '^[[:space:]]+ssh-server[[:space:]]' &&
+    grep -q "'ssh-server:" "$ROOT/completions/_omacase" &&
+    grep -qE '^[[:space:]]+ssh-server\)' "$ROOT/completions/_omacase" &&
+    grep -q 'omacase ssh-server' "$ROOT/README.md"
+}
+
+# The drop-in must stay post-quantum-only and key-only, and must parse in the
+# OpenSSH that ships with macOS (validated the same way `on` does).
+test_ssh_server_dropin_is_pq_only_and_valid() {
+  local conf="$ROOT/macos/sshd/000-omacase-hardening.conf" tmp kex
+  OMACASE_ROOT="$ROOT"
+  # shellcheck source=/dev/null
+  source "$ROOT/lib/common.sh"
+  # shellcheck source=/dev/null
+  source "$ROOT/lib/ssh-server.sh"
+  kex="$(sed -n 's/^KexAlgorithms //p' "$conf")"
+  [ -n "$kex" ] || return 1
+  # Every KEX must be a PQ hybrid (mlkem/sntrup); no classical fallback.
+  printf '%s\n' "$kex" | tr ',' '\n' | grep -vqE '^(mlkem|sntrup)' && return 1
+  grep -qx 'PasswordAuthentication no' "$conf" &&
+    grep -qx 'KbdInteractiveAuthentication no' "$conf" &&
+    grep -qx 'PermitRootLogin no' "$conf" &&
+    grep -qx 'AuthenticationMethods publickey' "$conf" &&
+    grep -qx 'AllowUsers __OMACASE_USER__' "$conf" || return 1
+  tmp="$(mktemp)"
+  _ssh_server_render testuser > "$tmp"
+  grep -qx 'AllowUsers testuser' "$tmp" &&
+    _ssh_server_validate "$tmp" 2>/dev/null
+}
+
+test_ssh_server_dry_run_wraps_all_mutations() {
+  local out
+  out="$(OMACASE_DRYRUN=1 "$ROOT/bin/omacase" ssh-server on)" &&
+    printf '%s\n' "$out" | grep -q '\[dry-run\].*sudo install .* /etc/ssh/sshd_config.d/000-omacase-hardening.conf' &&
+    printf '%s\n' "$out" | grep -q '\[dry-run\].*sudo launchctl enable system/com.openssh.sshd' &&
+    out="$(OMACASE_DRYRUN=1 "$ROOT/bin/omacase" ssh-server off)" &&
+    printf '%s\n' "$out" | grep -q '\[dry-run\].*sudo launchctl disable system/com.openssh.sshd' &&
+    ! "$ROOT/bin/omacase" ssh-server bogus >/dev/null 2>&1
+}
+
 test_cli_keybinds_displays_reference() {
   local out
   out="$(mktemp)"
@@ -1655,6 +1696,9 @@ run_test "legacy login-items edits survive a destage pull" test_recover_legacy_l
 run_test "legacy login-items recovery honors dry-run" test_recover_legacy_login_items_honors_dryrun
 run_test "legacy recovery preserves nonlegacy live config" test_recover_legacy_login_items_preserves_nonlegacy_live_paths
 run_test "extras sudo-touchid dry run wraps all mutations" test_extras_sudo_touchid_dry_run_wraps_all_mutations
+run_test "ssh-server wired into usage, completion, and README" test_ssh_server_wired_into_usage_and_completion
+run_test "ssh-server drop-in is PQ-only, key-only, and valid" test_ssh_server_dropin_is_pq_only_and_valid
+run_test "ssh-server dry run wraps all mutations" test_ssh_server_dry_run_wraps_all_mutations
 run_test "cli keybinds displays KEYBINDS.md" test_cli_keybinds_displays_reference
 run_test "menu lists primary commands and opens keybinds" test_menu_lists_primary_commands_and_routes_keybinds
 run_test "menu lists app and overlay commands" test_menu_lists_app_and_overlay_commands

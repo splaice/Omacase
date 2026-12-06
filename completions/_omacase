@@ -46,6 +46,7 @@ _omacase() {
         'backup:snapshot current dotfiles & macOS defaults'
         'restore:roll back to a snapshot (--list to see them)'
         'extras:optional opt-in tweaks (list | sudo-touchid)'
+        'ssh-server:hardened post-quantum-only Remote Login (on|off|status)'
         'config:open the config directory'
         'menu:interactive TUI'
         'notify:pop a native macOS notification (for scripts/keybinds)'
@@ -69,6 +70,11 @@ _omacase() {
           ;;
         music)
           _values 'music app' spotify apple && ret=0
+          ;;
+        ssh-server)
+          _values 'action' 'on[install hardened config and enable Remote Login]' \
+            'off[disable Remote Login and remove the config]' \
+            'status[show config, listener, and negotiated key exchange]' && ret=0
           ;;
         update)
           _values 'update flag' \
